@@ -1,0 +1,9 @@
+{
+  "name": "gravity-well",
+  "version": "1.0.0",
+  "description": "An interactive particle gravity simulator",
+  "scripts": {
+    "dev": "npx serve .",
+    "start": "npx serve ."
+  }
+}

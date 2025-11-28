@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gravity Well</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-deep: #0a0a0f;
+      --bg-mid: #12121a;
+      --accent-cyan: #00f5ff;
+      --accent-magenta: #ff00aa;
+      --accent-yellow: #ffea00;
+      --text-dim: rgba(255, 255, 255, 0.4);
+      --text-bright: rgba(255, 255, 255, 0.9);
+    }
+
+    body {
+      font-family: 'Space Mono', monospace;
+      background: var(--bg-deep);
+      color: var(--text-bright);
+      overflow: hidden;
+      min-height: 100vh;
+      cursor: crosshair;
+    }
+
+    canvas {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+
+    .ui-overlay {
+      position: fixed;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .header {
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 2rem 3rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .logo {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 1.5rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-magenta));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: 0 0 30px rgba(0, 245, 255, 0.3);
+    }
+
+    .stats {
+      text-align: right;
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+    }
+
+    .stats .value {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      display: block;
+      margin-bottom: 0.2rem;
+      text-shadow: 0 0 20px rgba(0, 245, 255, 0.5);
+    }
+
+    .instructions {
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 2rem 3rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+
+    .hint {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      line-height: 1.8;
+    }
+
+    .hint span {
+      color: var(--accent-yellow);
+      font-weight: bold;
+    }
+
+    .mode-indicator {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.8rem;
+      padding: 0.8rem 1.5rem;
+      border: 1px solid rgba(255, 0, 170, 0.3);
+      background: rgba(255, 0, 170, 0.05);
+      color: var(--accent-magenta);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+
+    .glow-ring {
+      position: fixed;
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 245, 255, 0.1);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 5;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .glow-ring.active {
+      opacity: 1;
+      animation: pulse-ring 1.5s ease-out infinite;
+    }
+
+    @keyframes pulse-ring {
+      0% {
+        transform: translate(-50%, -50%) scale(0.5);
+        opacity: 0.8;
+        border-color: rgba(0, 245, 255, 0.4);
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(2);
+        opacity: 0;
+        border-color: rgba(0, 245, 255, 0);
+      }
+    }
+
+    .corner-decoration {
+      position: fixed;
+      width: 100px;
+      height: 100px;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .corner-decoration.top-left {
+      top: 0;
+      left: 0;
+      border-top: 1px solid rgba(0, 245, 255, 0.2);
+      border-left: 1px solid rgba(0, 245, 255, 0.2);
+    }
+
+    .corner-decoration.top-right {
+      top: 0;
+      right: 0;
+      border-top: 1px solid rgba(255, 0, 170, 0.2);
+      border-right: 1px solid rgba(255, 0, 170, 0.2);
+    }
+
+    .corner-decoration.bottom-left {
+      bottom: 0;
+      left: 0;
+      border-bottom: 1px solid rgba(255, 234, 0, 0.2);
+      border-left: 1px solid rgba(255, 234, 0, 0.2);
+    }
+
+    .corner-decoration.bottom-right {
+      bottom: 0;
+      right: 0;
+      border-bottom: 1px solid rgba(0, 245, 255, 0.2);
+      border-right: 1px solid rgba(0, 245, 255, 0.2);
+    }
+
+    .scanline {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.03) 2px,
+        rgba(0, 0, 0, 0.03) 4px
+      );
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .vignette {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: radial-gradient(ellipse at center, transparent 0%, var(--bg-deep) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  
+  <div class="vignette"></div>
+  <div class="scanline"></div>
+  
+  <div class="corner-decoration top-left"></div>
+  <div class="corner-decoration top-right"></div>
+  <div class="corner-decoration bottom-left"></div>
+  <div class="corner-decoration bottom-right"></div>
+  
+  <div class="glow-ring" id="glowRing"></div>
+  
+  <div class="ui-overlay header">
+    <div class="logo">Gravity Well</div>
+    <div class="stats">
+      <span class="value" id="particleCount">0</span>
+      PARTICLES
+    </div>
+  </div>
+  
+  <div class="ui-overlay instructions">
+    <div class="hint">
+      <span>Click</span> to spawn particles<br>
+      <span>Hold</span> to create gravity well<br>
+      <span>Move</span> to influence field
+    </div>
+    <div class="mode-indicator" id="modeIndicator">Spawn Mode</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const glowRing = document.getElementById('glowRing');
+    const particleCountEl = document.getElementById('particleCount');
+    const modeIndicator = document.getElementById('modeIndicator');
+
+    let width, height;
+    let particles = [];
+    let mouseX = 0, mouseY = 0;
+    let isHolding = false;
+    let holdStartTime = 0;
+    const GRAVITY_HOLD_THRESHOLD = 200;
+
+    const colors = [
+      { r: 0, g: 245, b: 255 },    // cyan
+      { r: 255, g: 0, b: 170 },    // magenta
+      { r: 255, g: 234, b: 0 },    // yellow
+      { r: 120, g: 255, b: 180 },  // mint
+      { r: 255, g: 120, b: 80 },   // coral
+    ];
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+
+    class Particle {
+      constructor(x, y, vx = 0, vy = 0) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx + (Math.random() - 0.5) * 4;
+        this.vy = vy + (Math.random() - 0.5) * 4;
+        this.life = 1;
+        this.decay = 0.001 + Math.random() * 0.002;
+        this.size = 2 + Math.random() * 3;
+        this.color = colors[Math.floor(Math.random() * colors.length)];
+        this.trail = [];
+        this.maxTrail = 20 + Math.floor(Math.random() * 15);
+      }
+
+      update(gravityX, gravityY, gravityStrength) {
+        // Store trail
+        this.trail.push({ x: this.x, y: this.y, life: this.life });
+        if (this.trail.length > this.maxTrail) {
+          this.trail.shift();
+        }
+
+        // Apply gravity
+        if (gravityStrength > 0) {
+          const dx = gravityX - this.x;
+          const dy = gravityY - this.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist > 10) {
+            const force = gravityStrength / (dist * 0.5);
+            this.vx += (dx / dist) * force;
+            this.vy += (dy / dist) * force;
+          }
+        }
+
+        // Subtle mouse attraction
+        const mdx = mouseX - this.x;
+        const mdy = mouseY - this.y;
+        const mDist = Math.sqrt(mdx * mdx + mdy * mdy);
+        if (mDist < 300 && mDist > 10) {
+          const mForce = 0.02;
+          this.vx += (mdx / mDist) * mForce;
+          this.vy += (mdy / mDist) * mForce;
+        }
+
+        // Apply velocity with damping
+        this.vx *= 0.995;
+        this.vy *= 0.995;
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Bounce off edges
+        if (this.x < 0 || this.x > width) {
+          this.vx *= -0.8;
+          this.x = Math.max(0, Math.min(width, this.x));
+        }
+        if (this.y < 0 || this.y > height) {
+          this.vy *= -0.8;
+          this.y = Math.max(0, Math.min(height, this.y));
+        }
+
+        this.life -= this.decay;
+      }
+
+      draw() {
+        // Draw trail
+        for (let i = 0; i < this.trail.length; i++) {
+          const t = this.trail[i];
+          const alpha = (i / this.trail.length) * 0.3 * t.life;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, this.size * 0.5 * (i / this.trail.length), 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, ${alpha})`;
+          ctx.fill();
+        }
+
+        // Draw main particle
+        const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 2);
+        gradient.addColorStop(0, `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, ${this.life})`);
+        gradient.addColorStop(0.5, `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, ${this.life * 0.5})`);
+        gradient.addColorStop(1, `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, 0)`);
+
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size * 2, 0, Math.PI * 2);
+        ctx.fillStyle = gradient;
+        ctx.fill();
+
+        // Bright core
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size * 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${this.life * 0.9})`;
+        ctx.fill();
+      }
+    }
+
+    function spawnParticles(x, y, count = 15) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+        const speed = 2 + Math.random() * 3;
+        particles.push(new Particle(
+          x,
+          y,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed
+        ));
+      }
+    }
+
+    function drawGravityWell(x, y, strength) {
+      const maxRadius = 150;
+      const rings = 5;
+      
+      for (let i = 0; i < rings; i++) {
+        const radius = maxRadius * ((i + 1) / rings) * strength;
+        const alpha = 0.15 * (1 - i / rings) * strength;
+        
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(0, 245, 255, ${alpha})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // Center glow
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, 50 * strength);
+      gradient.addColorStop(0, `rgba(0, 245, 255, ${0.3 * strength})`);
+      gradient.addColorStop(1, 'rgba(0, 245, 255, 0)');
+      ctx.beginPath();
+      ctx.arc(x, y, 50 * strength, 0, Math.PI * 2);
+      ctx.fillStyle = gradient;
+      ctx.fill();
+    }
+
+    function animate() {
+      // Clear with trail effect
+      ctx.fillStyle = 'rgba(10, 10, 15, 0.15)';
+      ctx.fillRect(0, 0, width, height);
+
+      // Calculate gravity
+      let gravityStrength = 0;
+      if (isHolding) {
+        const holdDuration = Date.now() - holdStartTime;
+        if (holdDuration > GRAVITY_HOLD_THRESHOLD) {
+          gravityStrength = Math.min((holdDuration - GRAVITY_HOLD_THRESHOLD) / 500, 1);
+          drawGravityWell(mouseX, mouseY, gravityStrength);
+        }
+      }
+
+      // Update and draw particles
+      particles = particles.filter(p => p.life > 0);
+      particles.forEach(p => {
+        p.update(mouseX, mouseY, gravityStrength * 0.5);
+        p.draw();
+      });
+
+      // Update UI
+      particleCountEl.textContent = particles.length;
+      
+      // Update mode indicator
+      if (isHolding && Date.now() - holdStartTime > GRAVITY_HOLD_THRESHOLD) {
+        modeIndicator.textContent = 'Gravity Mode';
+        modeIndicator.style.borderColor = 'rgba(0, 245, 255, 0.5)';
+        modeIndicator.style.color = '#00f5ff';
+        glowRing.style.left = mouseX + 'px';
+        glowRing.style.top = mouseY + 'px';
+        glowRing.classList.add('active');
+      } else {
+        modeIndicator.textContent = 'Spawn Mode';
+        modeIndicator.style.borderColor = 'rgba(255, 0, 170, 0.3)';
+        modeIndicator.style.color = '#ff00aa';
+        glowRing.classList.remove('active');
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // Event listeners
+    window.addEventListener('resize', resize);
+
+    canvas.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      isHolding = true;
+      holdStartTime = Date.now();
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+      spawnParticles(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('mouseup', () => {
+      isHolding = false;
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      isHolding = false;
+    });
+
+    // Touch support
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      isHolding = true;
+      holdStartTime = Date.now();
+      mouseX = e.touches[0].clientX;
+      mouseY = e.touches[0].clientY;
+      spawnParticles(mouseX, mouseY);
+    });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      mouseX = e.touches[0].clientX;
+      mouseY = e.touches[0].clientY;
+    });
+
+    canvas.addEventListener('touchend', () => {
+      isHolding = false;
+    });
+
+    // Initialize
+    resize();
+    
+    // Spawn initial particles
+    for (let i = 0; i < 50; i++) {
+      setTimeout(() => {
+        spawnParticles(
+          width * 0.3 + Math.random() * width * 0.4,
+          height * 0.3 + Math.random() * height * 0.4,
+          3
+        );
+      }, i * 50);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
